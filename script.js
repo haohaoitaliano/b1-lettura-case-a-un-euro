@@ -87,6 +87,7 @@
           if (punctuation) following.textContent = following.textContent.slice(1);
           const help = document.createElement('span');
           help.className = 'reading-help';
+          if (punctuation === '.') help.classList.add('reading-sentence-end');
           const label = document.createElement('span');
           label.className = 'reading-gloss';
           label.textContent = gloss;
@@ -96,12 +97,16 @@
           brace.setAttribute('preserveAspectRatio', 'none');
           brace.setAttribute('aria-hidden', 'true');
           const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-          path.setAttribute('d', 'M0 1 Q0 8 10 8 L42 8 Q48 8 50 12 Q52 8 58 8 L90 8 Q100 8 100 1');
+          path.setAttribute('d', 'M0 11 C0 5 5 4 11 4 L42 4 C46 4 48 3 50 0 C52 3 54 4 58 4 L89 4 C95 4 100 5 100 11');
           brace.append(path);
           const original = document.createElement('span');
           original.className = 'reading-original';
           original.textContent = word + punctuation;
-          help.append(label, brace, original);
+          const target = document.createElement('span');
+          target.className = 'reading-target';
+          if (punctuation) target.classList.add('has-punctuation');
+          target.append(brace, original);
+          help.append(label, target);
           matched.replaceWith(help);
           found = true;
           break;
@@ -110,14 +115,28 @@
       }
       if (!found) console.warn('Lettura facilitata: espressione non trovata:', word);
     });
+    const alignGlosses = () => {
+      container.querySelectorAll('.reading-help').forEach(help => {
+        const label = help.querySelector('.reading-gloss');
+        label.style.removeProperty('--gloss-shift');
+        const bounds = help.closest('p').getBoundingClientRect();
+        const rect = label.getBoundingClientRect();
+        const shift = Math.max(bounds.left - rect.left, Math.min(0, bounds.right - rect.right));
+        if (shift) label.style.setProperty('--gloss-shift', `${shift}px`);
+      });
+    };
     const setEnabled = enabled => {
       container.classList.toggle('helps-on', enabled);
       toggle.setAttribute('aria-pressed', String(enabled));
       toggle.textContent = enabled ? 'Nascondi gli aiuti alla lettura' : 'Mostra gli aiuti alla lettura';
       state.readingHelp = enabled;
       saveState();
+      if (enabled) requestAnimationFrame(alignGlosses);
     };
     toggle.addEventListener('click', () => setEnabled(!container.classList.contains('helps-on')));
+    window.addEventListener('resize', () => {
+      if (container.classList.contains('helps-on')) requestAnimationFrame(alignGlosses);
+    });
     setEnabled(state.readingHelp !== false);
   }
   function shuffledIndexes(length) {
